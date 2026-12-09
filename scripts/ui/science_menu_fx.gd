@@ -40,6 +40,8 @@ var _all_card_ids: Array[String] = []
 var _swap_timer := 0.0
 var _swap_cursor := 0
 var _particles: Array[Dictionary] = []
+var _quality := "high"
+var _fx_accum := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -47,6 +49,19 @@ func _ready() -> void:
 	_collect_card_ids()
 	_init_particles()
 	_spawn_floating_cards()
+	if not Settings.quality_changed.is_connected(_apply_quality):
+		Settings.quality_changed.connect(_apply_quality)
+	_apply_quality(Settings.get_quality())
+
+func _apply_quality(q: String) -> void:
+	_quality = q
+	_fx_accum = 0.0
+	if q == "low":
+		set_process(false)
+		_update_card_positions()
+		queue_redraw()
+	else:
+		set_process(true)
 
 func _collect_card_ids() -> void:
 	_all_card_ids.clear()
@@ -154,14 +169,39 @@ func _ui_scale() -> float:
 	return clampf(minf(size.x / 1920.0, size.y / 1080.0), 0.48, 1.25)
 
 func _process(delta: float) -> void:
-	_time += delta
+	var dt := delta
+	if _quality == "medium":
+		_fx_accum += delta
+		if _fx_accum < (1.0 / 30.0):
+			return
+		dt = _fx_accum
+		_fx_accum = 0.0
+
+	_time += dt
 
 	# Paralaks sangat lembut mengikuti kursor
 	if size.x > 10.0 and size.y > 10.0:
 		var mp := get_local_mouse_position()
 		_mouse_offset = Vector2((mp.x / size.x) - 0.5, (mp.y / size.y) - 0.5)
-	_mouse_smooth = _mouse_smooth.lerp(_mouse_offset, clampf(delta * 4.5, 0.0, 1.0))
+	_mouse_smooth = _mouse_smooth.lerp(_mouse_offset, clampf(dt * 4.5, 0.0, 1.0))
 
+	_update_card_positions()
+
+	# Setiap 3.8 detik, satu kartu showcase berbalik halus menampilkan kartu Elementa lain
+	_swap_timer += dt
+	if _swap_timer >= 3.8 and _all_card_ids.size() > CARD_SLOTS.size():
+		_swap_timer = 0.0
+		_flip_next_card()
+
+	# Perbarui partikel mikro yang naik perlahan
+	for p in _particles:
+		p.ry -= float(p.speed) * dt
+		if p.ry < -0.04:
+			p.ry = 1.04
+
+	queue_redraw()
+
+func _update_card_positions() -> void:
 	var s := _ui_scale()
 	for info in _card_nodes:
 		var root: Control = info.root
@@ -177,20 +217,6 @@ func _process(delta: float) -> void:
 		root.position = base_pos + bob + parallax
 		root.rotation_degrees = float(slot.rot) + sin(_time * 0.72 + ph) * 2.4
 		root.scale = Vector2(float(info.flip_x), 1.0)
-
-	# Setiap 3.8 detik, satu kartu showcase berbalik halus menampilkan kartu Elementa lain
-	_swap_timer += delta
-	if _swap_timer >= 3.8 and _all_card_ids.size() > CARD_SLOTS.size():
-		_swap_timer = 0.0
-		_flip_next_card()
-
-	# Perbarui partikel mikro yang naik perlahan
-	for p in _particles:
-		p.ry -= float(p.speed) * delta
-		if p.ry < -0.04:
-			p.ry = 1.04
-
-	queue_redraw()
 
 func _flip_next_card() -> void:
 	if _card_nodes.is_empty():

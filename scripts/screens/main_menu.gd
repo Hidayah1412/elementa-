@@ -14,6 +14,8 @@ extends Control
 @onready var _music_lbl: Label = $SettingsPanel/Box/MusicLabel
 @onready var _sfx_vol: HSlider = $SettingsPanel/Box/SfxVolume
 @onready var _sfx_lbl: Label = $SettingsPanel/Box/SfxLabel
+@onready var _quality_opt: OptionButton = $SettingsPanel/Box/Quality
+@onready var _quality_lbl: Label = $SettingsPanel/Box/QualityLabel
 
 func _ready() -> void:
 	Audio.play_music("menu")
@@ -57,6 +59,8 @@ func _ready() -> void:
 			Audio.set_sfx_volume(v)
 			_sfx_lbl.text = "Efek Suara: %d%%" % int(round(v * 100.0))
 	)
+
+	_setup_quality_option()
 
 	# Mode VS. AI tersedia di semua build (debug maupun release) -> buka pilih level AI
 	var ai_btn: Button = _v.get_node("LocalTest")
@@ -166,6 +170,33 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _update_volume_label(v: float) -> void:
 	_volume_lbl.text = "Volume Master: %d%%" % int(round(v * 100.0))
+
+func _setup_quality_option() -> void:
+	var rec := Settings.get_recommended_quality()
+	var labels := {
+		"low": "Rendah (Low)",
+		"medium": "Sedang (Medium)",
+		"high": "Tinggi (High)",
+	}
+	_quality_opt.clear()
+	for i in Settings.QUALITY_PRESETS.size():
+		var key: String = Settings.QUALITY_PRESETS[i]
+		var txt: String = labels[key]
+		if key == rec:
+			txt += " - Rekomendasi"
+		_quality_opt.add_item(txt, i)
+	_sync_quality_option(Settings.get_quality())
+	_quality_opt.item_selected.connect(func(idx: int) -> void:
+		if idx >= 0 and idx < Settings.QUALITY_PRESETS.size():
+			Settings.set_quality(Settings.QUALITY_PRESETS[idx]))
+	if not Settings.quality_changed.is_connected(_sync_quality_option):
+		Settings.quality_changed.connect(_sync_quality_option)
+
+func _sync_quality_option(q: String) -> void:
+	var idx := Settings.QUALITY_PRESETS.find(q)
+	if idx >= 0:
+		_quality_opt.select(idx)
+	_quality_lbl.text = "Kualitas Grafis (%s)" % q.capitalize()
 
 func _go(screen: String) -> void:
 	get_tree().change_scene_to_file("res://scenes/screens/%s.tscn" % screen)

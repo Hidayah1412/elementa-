@@ -16,6 +16,9 @@ const COLOR_EDGE := Color(0.14, 0.17, 0.21, 1.0)
 const COLOR_PLAYABLE := Color(0.38, 0.84, 0.60, 1.0)
 const COLOR_HOVER := Color(0.82, 0.90, 0.98, 1.0)
 
+static var _shared_body_mat: StandardMaterial3D
+static var _shared_back_mat: StandardMaterial3D
+
 var uid := -1
 var interactive := false
 var previewable := false
@@ -49,12 +52,17 @@ func _build_nodes() -> void:
 	# Badan kartu (ketebalan 3D)
 	_body_mesh = MeshInstance3D.new()
 	_body_mesh.name = "Body"
-	_body_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	var body_mat := StandardMaterial3D.new()
-	body_mat.albedo_color = COLOR_EDGE
-	body_mat.roughness = 0.55
-	body_mat.metallic = 0.16
-	_body_mesh.material_override = body_mat
+	_body_mesh.cast_shadow = (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if Settings.get_quality() == "low"
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	)
+	if _shared_body_mat == null:
+		_shared_body_mat = StandardMaterial3D.new()
+		_shared_body_mat.albedo_color = COLOR_EDGE
+		_shared_body_mat.roughness = 0.55
+		_shared_body_mat.metallic = 0.16
+	_body_mesh.material_override = _shared_body_mat
 	_visual.add_child(_body_mesh)
 
 	# Muka depan kartu (langsung memakai tekstur full-art PNG!)
@@ -65,7 +73,11 @@ func _build_nodes() -> void:
 	_front_mat = StandardMaterial3D.new()
 	_front_mat.roughness = 0.72
 	_front_mat.metallic = 0.02
-	_front_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_front_mat.texture_filter = (
+		BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		if Settings.get_quality() == "low"
+		else BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	)
 	_front_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 	_front_mat.alpha_scissor_threshold = 0.25
 	_front_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
@@ -77,11 +89,13 @@ func _build_nodes() -> void:
 	_back_mesh.name = "Back"
 	_back_mesh.rotation_degrees.x = 90.0
 	_back_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_back_mat = StandardMaterial3D.new()
-	_back_mat.albedo_texture = CARD_BACK_SCRIPT.make_back_texture(
-		Color(0.11, 0.145, 0.195, 1.0), Color(0.38, 0.58, 0.76, 1.0))
-	_back_mat.roughness = 0.52
-	_back_mat.metallic = 0.08
+	if _shared_back_mat == null:
+		_shared_back_mat = StandardMaterial3D.new()
+		_shared_back_mat.albedo_texture = CARD_BACK_SCRIPT.make_back_texture(
+			Color(0.11, 0.145, 0.195, 1.0), Color(0.38, 0.58, 0.76, 1.0))
+		_shared_back_mat.roughness = 0.52
+		_shared_back_mat.metallic = 0.08
+	_back_mat = _shared_back_mat
 	_back_mesh.material_override = _back_mat
 	_visual.add_child(_back_mesh)
 

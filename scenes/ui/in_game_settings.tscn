@@ -122,6 +122,21 @@ max_value = 1.0
 step = 0.05
 value = 0.85
 
+[node name="QualityRow" type="HBoxContainer" parent="Slide/V"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="QualityCap" type="Label" parent="Slide/V/QualityRow"]
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+size_flags_vertical = 4
+text = "Grafis"
+
+[node name="Quality" type="OptionButton" parent="Slide/V/QualityRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+
 [node name="Spacer" type="Control" parent="Slide/V"]
 layout_mode = 2
 size_flags_vertical = 3

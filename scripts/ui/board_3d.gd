@@ -64,6 +64,9 @@ var _did_initial_shuffle := false
 var _fx_root: Node3D                 # wadah animasi kartu (sintesis, spell, draw, shuffle, discard)
 var _staged_spell_root: Node3D       # wadah kartu spell yang sedang menunggu pemilihan target (Mode.PICK_TARGET)
 var _time := 0.0
+var _world_env: WorldEnvironment
+var _key_light: DirectionalLight3D
+var _slot_wall_meshes: Array[MeshInstance3D] = []
 
 func _ready() -> void:
 	_setup_environment()
@@ -86,6 +89,10 @@ func _ready() -> void:
 	_staged_spell_root = Node3D.new()
 	_staged_spell_root.name = "StagedSpellRoot"
 	add_child(_staged_spell_root)
+
+	if not Settings.quality_changed.is_connected(_apply_quality):
+		Settings.quality_changed.connect(_apply_quality)
+	_apply_quality(Settings.get_quality())
 
 func _process(delta: float) -> void:
 	_time += delta
@@ -111,10 +118,10 @@ func _setup_environment() -> void:
 	env.ssao_power = 1.4
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 
-	var we := WorldEnvironment.new()
-	we.name = "WorldEnvironment"
-	we.environment = env
-	add_child(we)
+	_world_env = WorldEnvironment.new()
+	_world_env.name = "WorldEnvironment"
+	_world_env.environment = env
+	add_child(_world_env)
 
 func _setup_camera() -> void:
 	_camera = Camera3D.new()
@@ -148,15 +155,15 @@ func _fit_camera_to_board() -> void:
 func _setup_lights() -> void:
 	# Cahaya studio utama bersudut miring (~42 derajat) supaya bingkai 3D, stand tengah,
 	# dan tumpukan deck memunculkan bayangan nyata yang tegas namun lembut
-	var sun := DirectionalLight3D.new()
-	sun.name = "KeyLight"
-	sun.light_color = Color(0.99, 0.98, 0.96, 1.0)
-	sun.light_energy = 1.08
-	sun.shadow_enabled = true
-	sun.shadow_blur = 1.6
-	sun.shadow_bias = 0.03
-	sun.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
-	add_child(sun)
+	_key_light = DirectionalLight3D.new()
+	_key_light.name = "KeyLight"
+	_key_light.light_color = Color(0.99, 0.98, 0.96, 1.0)
+	_key_light.light_energy = 1.08
+	_key_light.shadow_enabled = true
+	_key_light.shadow_blur = 1.6
+	_key_light.shadow_bias = 0.03
+	_key_light.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
+	add_child(_key_light)
 
 	# Cahaya rim/pengisi dari belakang-samping untuk menonjolkan tepian bevel 3D papan
 	var rim := DirectionalLight3D.new()
@@ -293,18 +300,61 @@ func _add_slot_frame(parent: Node3D, pos: Vector3, size: Vector2, pad_col: Color
 	var top := _make_box(Vector3(size.x + t, wall_h, t), wall_col, 0.48, 0.25, true)
 	top.position = Vector3(0.0, wall_h * 0.5, -size.y * 0.5)
 	holder.add_child(top)
+	_slot_wall_meshes.append(top)
 
 	var bot := _make_box(Vector3(size.x + t, wall_h, t), wall_col, 0.48, 0.25, true)
 	bot.position = Vector3(0.0, wall_h * 0.5, size.y * 0.5)
 	holder.add_child(bot)
+	_slot_wall_meshes.append(bot)
 
 	var left := _make_box(Vector3(t, wall_h, size.y + t), wall_col, 0.48, 0.25, true)
 	left.position = Vector3(-size.x * 0.5, wall_h * 0.5, 0.0)
 	holder.add_child(left)
+	_slot_wall_meshes.append(left)
 
 	var right := _make_box(Vector3(t, wall_h, size.y + t), wall_col, 0.48, 0.25, true)
 	right.position = Vector3(size.x * 0.5, wall_h * 0.5, 0.0)
 	holder.add_child(right)
+	_slot_wall_meshes.append(right)
+
+func _apply_quality(q: String) -> void:
+	var vp := get_viewport()
+	match q:
+		"low":
+			if _world_env != null and _world_env.environment != null:
+				_world_env.environment.ssao_enabled = false
+			if _key_light != null:
+				_key_light.shadow_enabled = false
+			if vp != null:
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.scaling_3d_scale = 0.75
+			for m in _slot_wall_meshes:
+				if is_instance_valid(m):
+					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		"medium":
+			if _world_env != null and _world_env.environment != null:
+				_world_env.environment.ssao_enabled = false
+			if _key_light != null:
+				_key_light.shadow_enabled = true
+				_key_light.shadow_blur = 0.8
+			if vp != null:
+				vp.msaa_3d = Viewport.MSAA_2X
+				vp.scaling_3d_scale = 0.85
+			for m in _slot_wall_meshes:
+				if is_instance_valid(m):
+					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_:
+			if _world_env != null and _world_env.environment != null:
+				_world_env.environment.ssao_enabled = true
+			if _key_light != null:
+				_key_light.shadow_enabled = true
+				_key_light.shadow_blur = 1.6
+			if vp != null:
+				vp.msaa_3d = Viewport.MSAA_4X
+				vp.scaling_3d_scale = 1.0
+			for m in _slot_wall_meshes:
+				if is_instance_valid(m):
+					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 # --- Tumpukan Deck & Discard 3D ----------------------------------------------
 

@@ -6,6 +6,7 @@ signal coin_call_chosen(side: String)
 signal turn_order_chosen(go_first: bool)
 
 @onready var _title: Label = $Root/Center/Card/V/Title
+@onready var _coin_vp: SubViewport = $Root/Center/Card/V/CoinArea/CoinViewport/SubViewport
 @onready var _world: Node3D = $Root/Center/Card/V/CoinArea/CoinViewport/SubViewport/CoinWorld
 @onready var _call_row: HBoxContainer = $Root/Center/Card/V/CallButtons
 @onready var _order_row: HBoxContainer = $Root/Center/Card/V/OrderButtons
@@ -26,7 +27,29 @@ func _ready() -> void:
 	$Root/Center/Card/V/CallButtons/Tails.pressed.connect(func(): coin_call_chosen.emit("tails"))
 	$Root/Center/Card/V/OrderButtons/First.pressed.connect(func(): turn_order_chosen.emit(true))
 	$Root/Center/Card/V/OrderButtons/Second.pressed.connect(func(): turn_order_chosen.emit(false))
+	visibility_changed.connect(_sync_viewport_update)
+	if not Settings.quality_changed.is_connected(_apply_quality):
+		Settings.quality_changed.connect(_apply_quality)
 	_build_3d_coin_scene()
+	_apply_quality(Settings.get_quality())
+	_sync_viewport_update()
+
+func _sync_viewport_update() -> void:
+	if _coin_vp != null:
+		_coin_vp.render_target_update_mode = (
+			SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
+		)
+
+func _apply_quality(q: String) -> void:
+	if _coin_vp == null:
+		return
+	match q:
+		"low":
+			_coin_vp.msaa_3d = Viewport.MSAA_DISABLED
+		"medium":
+			_coin_vp.msaa_3d = Viewport.MSAA_2X
+		_:
+			_coin_vp.msaa_3d = Viewport.MSAA_4X
 
 func _process(delta: float) -> void:
 	if not visible or _coin_pivot == null or _is_animating:

@@ -363,9 +363,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -290.0
-offset_top = -220.0
+offset_top = -270.0
 offset_right = 290.0
-offset_bottom = 220.0
+offset_bottom = 270.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_card")
@@ -384,7 +384,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_play_normal")
 layout_mode = 2
 theme_override_colors/font_color = Color(0.94, 0.96, 0.98, 1)
 theme_override_font_sizes/font_size = 28
-text = "PENGATURAN AUDIO"
+text = "PENGATURAN"
 horizontal_alignment = 1
 
 [node name="VolumeLabel" type="Label" parent="SettingsPanel/Box"]
@@ -425,6 +425,18 @@ layout_mode = 2
 max_value = 1.0
 step = 0.05
 value = 0.85
+
+[node name="QualityLabel" type="Label" parent="SettingsPanel/Box"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.82, 0.88, 1)
+theme_override_font_sizes/font_size = 18
+text = "Kualitas Grafis"
+horizontal_alignment = 1
+
+[node name="Quality" type="OptionButton" parent="SettingsPanel/Box"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
 
 [node name="Close" type="Button" parent="SettingsPanel/Box"]
 custom_minimum_size = Vector2(220, 54)

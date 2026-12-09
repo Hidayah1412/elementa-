@@ -22,6 +22,7 @@ const ANIM := 0.22              # durasi geser masuk/keluar (detik)
 @onready var _volume: HSlider = $Slide/V/VolRow/Volume
 @onready var _music_vol: HSlider = $Slide/V/MusicRow/MusicVolume
 @onready var _sfx_vol: HSlider = $Slide/V/SfxRow/SfxVolume
+@onready var _quality_opt: OptionButton = $Slide/V/QualityRow/Quality
 
 var _open := false
 var _extra := PANEL_W           # geseran tambahan: 0 = terbuka penuh
@@ -38,6 +39,7 @@ func _ready() -> void:
 	_volume.value_changed.connect(_on_volume)
 	_music_vol.value_changed.connect(func(v: float): Audio.set_music_volume(v))
 	_sfx_vol.value_changed.connect(func(v: float): Audio.set_sfx_volume(v))
+	_setup_quality_option()
 	$Slide/V/GiveUp.pressed.connect(func() -> void:
 		close()
 		give_up_requested.emit())
@@ -59,6 +61,7 @@ func open() -> void:
 	_volume.set_value_no_signal(float(Settings.get_value("audio", "master", 0.8)))
 	_music_vol.set_value_no_signal(float(Settings.get_value("audio", "music", 0.6)))
 	_sfx_vol.set_value_no_signal(float(Settings.get_value("audio", "sfx", 0.85)))
+	_sync_quality_option(Settings.get_quality())
 	_dim.visible = true
 	_slide.visible = true
 	_gear.visible = false
@@ -105,3 +108,29 @@ func _on_dim_input(e: InputEvent) -> void:
 
 func _on_volume(v: float) -> void:
 	Audio.set_master_volume(v)
+
+func _setup_quality_option() -> void:
+	var rec := Settings.get_recommended_quality()
+	var labels := {
+		"low": "Rendah (Low)",
+		"medium": "Sedang (Medium)",
+		"high": "Tinggi (High)",
+	}
+	_quality_opt.clear()
+	for i in Settings.QUALITY_PRESETS.size():
+		var key: String = Settings.QUALITY_PRESETS[i]
+		var txt: String = labels[key]
+		if key == rec:
+			txt += " ★"
+		_quality_opt.add_item(txt, i)
+	_sync_quality_option(Settings.get_quality())
+	_quality_opt.item_selected.connect(func(idx: int) -> void:
+		if idx >= 0 and idx < Settings.QUALITY_PRESETS.size():
+			Settings.set_quality(Settings.QUALITY_PRESETS[idx]))
+	if not Settings.quality_changed.is_connected(_sync_quality_option):
+		Settings.quality_changed.connect(_sync_quality_option)
+
+func _sync_quality_option(q: String) -> void:
+	var idx := Settings.QUALITY_PRESETS.find(q)
+	if idx >= 0:
+		_quality_opt.select(idx)
